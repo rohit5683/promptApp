@@ -1,0 +1,55 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+model Category {
+  id      String   @id @default(auto()) @map("_id") @db.ObjectId
+  name    String   @unique
+  prompts Prompt[]
+}
+
+model Tag {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  name      String   @unique
+  promptIds String[] @db.ObjectId
+  prompts   Prompt[] @relation(fields: [promptIds], references: [id])
+}
+
+model Prompt {
+  id              String       @id @default(auto()) @map("_id") @db.ObjectId
+  title           String
+  promptText      String
+  category        Category?    @relation(fields: [categoryId], references: [id])
+  categoryId      String?      @db.ObjectId
+  notes           String?
+  exampleImageUrl String?
+  isFavorite      Boolean      @default(false)
+  usageCount      Int          @default(0)
+  rating          Int?
+  parentId        String?      @db.ObjectId
+  parent          Prompt?      @relation("Variations", fields: [parentId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  variations      Prompt[]     @relation("Variations")
+  tagIds          String[]     @db.ObjectId
+  tags            Tag[]        @relation(fields: [tagIds], references: [id])
+  collectionIds   String[]     @db.ObjectId
+  collections     Collection[] @relation(fields: [collectionIds], references: [id])
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+}
+
+
+model Collection {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  name        String
+  description String?
+  promptIds   String[] @db.ObjectId
+  prompts     Prompt[] @relation(fields: [promptIds], references: [id])
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
