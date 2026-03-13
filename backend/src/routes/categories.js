@@ -1,15 +1,22 @@
 const express = require('express');
 const router = express.Router();
-const prisma = require('../prisma');
+const Category = require('../models/Category');
+const Prompt = require('../models/Prompt');
 
 // GET /api/categories
 router.get('/', async (req, res, next) => {
   try {
-    const categories = await prisma.category.findMany({
-      orderBy: { name: 'asc' },
-      include: { _count: { select: { prompts: true } } },
-    });
-    res.json(categories);
+    const categories = await Category.find().sort({ name: 1 });
+    const results = await Promise.all(
+      categories.map(async (cat) => {
+        const count = await Prompt.countDocuments({ categoryId: cat.id });
+        return {
+          ...cat.toJSON(),
+          _count: { prompts: count },
+        };
+      })
+    );
+    res.json(results);
   } catch (err) {
     next(err);
   }
@@ -19,8 +26,24 @@ router.get('/', async (req, res, next) => {
 router.post('/', async (req, res, next) => {
   try {
     const { name } = req.body;
-    const category = await prisma.category.create({ data: { name } });
-    res.status(201).json(category);
+    const category = await Category.create({ name });
+    res.status(201).json(category.toJSON());
+  } catch (err) {
+    next(err);
+  }
+});
+
+// PUT /api/categories/:id
+router.put('/:id', async (req, res, next) => {
+  try {
+    const { name } = req.body;
+    const category = await Category.findByIdAndUpdate(
+      req.params.id,
+      { name },
+      { new: true }
+    );
+    if (!category) return res.status(404).json({ error: 'Category not found' });
+    res.json(category.toJSON());
   } catch (err) {
     next(err);
   }
@@ -29,7 +52,7 @@ router.post('/', async (req, res, next) => {
 // DELETE /api/categories/:id
 router.delete('/:id', async (req, res, next) => {
   try {
-    await prisma.category.delete({ where: { id: req.params.id } });
+    await Category.findByIdAndDelete(req.params.id);
     res.json({ success: true });
   } catch (err) {
     next(err);

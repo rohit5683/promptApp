@@ -1,10 +1,22 @@
-const { PrismaClient } = require('@prisma/client');
-const prisma = new PrismaClient();
+const path = require('path');
+const dotenv = require('dotenv');
+
+dotenv.config({ path: path.join(__dirname, '..', '.env') });
+
+const { connectDB } = require('../src/db');
+const Category = require('../src/models/Category');
+const Tag = require('../src/models/Tag');
+const Prompt = require('../src/models/Prompt');
+const Collection = require('../src/models/Collection');
 
 async function main() {
-  console.log('🌱 Seeding PromptVault database...');
+  console.log('Seeding PromptVault MongoDB...');
 
-  // Categories
+  await connectDB();
+
+  await Collection.deleteMany({});
+  await Prompt.deleteMany({});
+
   const categories = [
     'Portrait Photography', 'Cinematic Scenes', 'Product Photography',
     'Fantasy Art', 'Anime', 'Landscape', 'Architecture', 'Sci-Fi',
@@ -13,12 +25,15 @@ async function main() {
 
   const categoryMap = {};
   for (const name of categories) {
-    const cat = await prisma.category.upsert({ where: { name }, create: { name }, update: {} });
+    const cat = await Category.findOneAndUpdate(
+      { name },
+      { name },
+      { returnDocument: 'after', upsert: true }
+    );
     categoryMap[name] = cat.id;
   }
-  console.log('✅ Categories seeded');
+  console.log('Categories seeded');
 
-  // Tags
   const tagNames = [
     'ultra realistic', '8k', 'dramatic lighting', 'studio lighting', 'photorealistic',
     'volumetric lighting', 'macro', 'film grain', 'bokeh', 'soft lighting',
@@ -29,12 +44,15 @@ async function main() {
 
   const tagMap = {};
   for (const name of tagNames) {
-    const tag = await prisma.tag.upsert({ where: { name }, create: { name }, update: {} });
+    const tag = await Tag.findOneAndUpdate(
+      { name },
+      { name },
+      { returnDocument: 'after', upsert: true }
+    );
     tagMap[name] = tag.id;
   }
-  console.log('✅ Tags seeded');
+  console.log('Tags seeded');
 
-  // Prompts
   const prompts = [
     {
       title: 'Epic Cinematic Warrior Portrait',
@@ -93,7 +111,7 @@ async function main() {
       rating: 3,
     },
     {
-      title: 'Abstract Digital Art — Neural Storm',
+      title: 'Abstract Digital Art - Neural Storm',
       promptText: 'abstract digital painting of swirling neural connections, vibrant electric blue and purple colors, 3D depth, trending on artstation, concept art, ultra detailed, octane render',
       category: 'Abstract Art',
       tags: ['trending on artstation', 'octane render', 'ultra detailed', 'concept art'],
@@ -101,7 +119,7 @@ async function main() {
       rating: 4,
     },
     {
-      title: 'Portrait — Golden Hour Glow',
+      title: 'Portrait - Golden Hour Glow',
       promptText: 'close-up portrait of a woman with warm golden hour light, natural bokeh background, film grain, soft skin tones, editorial photography style, 8k, ultra detailed',
       category: 'Portrait Photography',
       tags: ['golden hour', 'bokeh', 'film grain', 'ultra detailed', '8k', 'soft lighting'],
@@ -158,49 +176,44 @@ async function main() {
     },
   ];
 
+  const createdPrompts = [];
   for (const p of prompts) {
     const tagIds = (p.tags || []).map(name => tagMap[name]).filter(Boolean);
-    await prisma.prompt.create({
-      data: {
-        title: p.title,
-        promptText: p.promptText,
-        categoryId: categoryMap[p.category],
-        isFavorite: p.isFavorite || false,
-        rating: p.rating || null,
-        tags: { connect: tagIds.map(id => ({ id })) },
-      },
+    const doc = await Prompt.create({
+      title: p.title,
+      promptText: p.promptText,
+      categoryId: categoryMap[p.category] || null,
+      isFavorite: !!p.isFavorite,
+      rating: p.rating || null,
+      tagIds,
     });
+    createdPrompts.push(doc);
   }
-  console.log('✅ Prompts seeded');
+  console.log('Prompts seeded');
 
-  // Collections
-  const allPrompts = await prisma.prompt.findMany({ take: 10 });
-  await prisma.collection.create({
-    data: {
-      name: 'Best Cinematic Prompts',
-      description: 'A curated list of the best cinematic and atmospheric prompts',
-      prompts: { connect: allPrompts.slice(0, 4).map(p => ({ id: p.id })) },
-    },
+  const firstTen = createdPrompts.slice(0, 10).map(p => p.id);
+  await Collection.create({
+    name: 'Best Cinematic Prompts',
+    description: 'A curated list of the best cinematic and atmospheric prompts',
+    promptIds: firstTen.slice(0, 4),
   });
-  await prisma.collection.create({
-    data: {
-      name: 'Portrait Photography',
-      description: 'Top portrait prompts for realistic and editorial photography',
-      prompts: { connect: allPrompts.slice(1, 5).map(p => ({ id: p.id })) },
-    },
+  await Collection.create({
+    name: 'Portrait Photography',
+    description: 'Top portrait prompts for realistic and editorial photography',
+    promptIds: firstTen.slice(1, 5),
   });
-  await prisma.collection.create({
-    data: {
-      name: 'Fantasy & Sci-Fi',
-      description: 'Otherworldly prompts for fantasy art and science fiction scenes',
-      prompts: { connect: allPrompts.slice(4, 8).map(p => ({ id: p.id })) },
-    },
+  await Collection.create({
+    name: 'Fantasy & Sci-Fi',
+    description: 'Otherworldly prompts for fantasy art and science fiction scenes',
+    promptIds: firstTen.slice(4, 8),
   });
-  console.log('✅ Collections seeded');
+  console.log('Collections seeded');
 
-  console.log('🎉 Database seeded successfully!');
+  console.log('Seeding complete');
+  process.exit(0);
 }
 
-main()
-  .catch(e => { console.error(e); process.exit(1); })
-  .finally(() => prisma.$disconnect());
+main().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

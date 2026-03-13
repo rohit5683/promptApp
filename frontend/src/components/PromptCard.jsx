@@ -8,10 +8,13 @@ import {
 } from '@heroicons/react/24/outline'
 import { HeartIcon as HeartSolid } from '@heroicons/react/24/solid'
 import { toggleFavorite, recordUsage } from '../services/api'
+import { getPromptImagePair } from '../utils/promptImages'
+import { isAdminAuthenticated } from '../utils/adminAuth'
 
 export default function PromptCard({ prompt, showActions = true }) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
+  const isAdmin = isAdminAuthenticated()
 
   const { mutate: favMutate } = useMutation({
     mutationFn: () => toggleFavorite(prompt.id),
@@ -42,9 +45,45 @@ export default function PromptCard({ prompt, showActions = true }) {
     : prompt.promptText
 
   const tags = prompt.tags?.map(pt => pt.tag) || []
+  const { beforeUrl, afterUrl, beforeFallback, afterFallback } = getPromptImagePair({
+    title: prompt.title,
+    promptText: prompt.promptText,
+    exampleImageUrl: prompt.exampleImageUrl,
+  })
 
   return (
-    <div className="prompt-card fade-in" onClick={() => navigate(`/prompts/${prompt.id}`)}>
+    <div
+      className="prompt-card fade-in"
+      onClick={() => navigate(`/prompts/${prompt.id}`)}
+      role="button"
+      tabIndex={0}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault()
+          navigate(`/prompts/${prompt.id}`)
+        }
+      }}
+    >
+      <div className="preview-grid">
+        <div className="preview-tile">
+          <img
+            src={beforeUrl}
+            alt="Before preview"
+            loading="lazy"
+            onError={(e) => { e.currentTarget.src = beforeFallback }}
+          />
+          <span>Before</span>
+        </div>
+        <div className="preview-tile">
+          <img
+            src={afterUrl}
+            alt="After preview"
+            loading="lazy"
+            onError={(e) => { e.currentTarget.src = afterFallback }}
+          />
+          <span>After</span>
+        </div>
+      </div>
       {/* Top row */}
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: '12px', gap: '12px' }}>
         <div style={{ flex: 1, minWidth: 0 }}>
@@ -58,7 +97,7 @@ export default function PromptCard({ prompt, showActions = true }) {
           )}
         </div>
         <div style={{ display: 'flex', gap: '4px', flexShrink: 0 }}>
-          {showActions && (
+          {showActions && isAdmin && (
             <>
               <button className="btn-ghost" onClick={handleFav} title="Toggle Favorite" style={{ padding: '5px' }}>
                 {prompt.isFavorite
@@ -73,7 +112,13 @@ export default function PromptCard({ prompt, showActions = true }) {
               </button>
             </>
           )}
+          {showActions && !isAdmin && (
+            <button className="btn-ghost" onClick={handleCopy} title="Copy Prompt" style={{ padding: '5px' }}>
+              <ClipboardDocumentIcon style={{ width: '16px', height: '16px' }} />
+            </button>
+          )}
         </div>
+        <div className="quick-action-hint">Open</div>
       </div>
 
       {/* Prompt preview */}

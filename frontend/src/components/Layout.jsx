@@ -1,24 +1,37 @@
+import { useEffect, useState } from 'react'
 import { Outlet, NavLink, useLocation } from 'react-router-dom'
 import {
   HomeIcon,
   BookOpenIcon,
   FolderIcon,
   PlusCircleIcon,
+  ShieldCheckIcon,
   SparklesIcon,
 } from '@heroicons/react/24/outline'
+import { isAdminAuthenticated } from '../utils/adminAuth'
 
-const navItems = [
+const baseNavItems = [
   { to: '/', label: 'Dashboard', icon: HomeIcon, exact: true },
   { to: '/library', label: 'Prompt Library', icon: BookOpenIcon },
   { to: '/collections', label: 'Collections', icon: FolderIcon },
-  { to: '/editor', label: 'New Prompt', icon: PlusCircleIcon },
 ]
 
 export default function Layout() {
+  const location = useLocation()
+  const [isAdmin, setIsAdmin] = useState(false)
+
+  useEffect(() => {
+    setIsAdmin(isAdminAuthenticated())
+  }, [location.pathname])
+
+  const navItems = isAdmin
+    ? [...baseNavItems, { to: '/admin', label: 'Admin Studio', icon: ShieldCheckIcon }, { to: '/editor', label: 'New Prompt', icon: PlusCircleIcon }]
+    : baseNavItems
+
   return (
-    <div style={{ display: 'flex', minHeight: '100vh' }}>
+    <div className="app-shell" style={{ display: 'flex', minHeight: '100vh' }}>
       {/* Sidebar */}
-      <aside style={{
+      <aside className="app-sidebar" style={{
         width: '240px',
         flexShrink: 0,
         background: 'rgba(17, 17, 24, 0.95)',
@@ -49,7 +62,7 @@ export default function Layout() {
         </div>
 
         {/* Navigation */}
-        <nav style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '4px' }}>
+        <nav className="app-nav" style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '4px' }}>
           <div style={{ fontSize: '10px', fontWeight: 600, color: '#3d3d55', textTransform: 'uppercase', letterSpacing: '0.08em', padding: '0 10px', marginBottom: '8px' }}>Navigation</div>
           {navItems.map(({ to, label, icon: Icon, exact }) => (
             <NavLink
@@ -71,13 +84,13 @@ export default function Layout() {
           borderRadius: '12px',
           border: '1px solid rgba(124, 58, 237, 0.15)',
         }}>
-          <div style={{ fontSize: '12px', color: '#8b5cf6', fontWeight: 600, marginBottom: '4px' }}>✦ PromptVault</div>
+          <div style={{ fontSize: '12px', color: '#8b5cf6', fontWeight: 600, marginBottom: '4px' }}>PromptVault</div>
           <div style={{ fontSize: '11px', color: '#525270' }}>Your AI prompt knowledge base</div>
         </div>
       </aside>
 
       {/* Main content */}
-      <main style={{ flex: 1, marginLeft: '240px', minHeight: '100vh', padding: '0' }}>
+      <main className="app-main" style={{ flex: 1, marginLeft: '240px', minHeight: '100vh', padding: '0' }}>
         <Outlet />
       </main>
     </div>
